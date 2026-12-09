@@ -2,9 +2,19 @@
 # Open a floating terminal running the interactive flow. The password prompt stays
 # in a terminal on purpose - piping credentials through the shell process would be
 # a worse security posture for a cosmetic gain.
-set -uo pipefail
+set -euo pipefail
 source "$(dirname "$0")/omarchy-keychain-env"
 action="${1:-login}"   # login | show
 
+case "$action" in
+  login|show) ;;
+  *) echo "invalid action: $action (expected login or show)" >&2; exit 2 ;;
+esac
+
+if [ -z "${ICP_HOME:-}" ] || [ ! -d "$ICP_HOME" ]; then
+  ICP_HOME="$(dirname "$(dirname "$(dirname "$ICP_BIN")")")"
+fi
+
 exec setsid xdg-terminal-exec --app-id=omarchy-keychain-auth -- \
-  bash -lc "cd '$ICP_HOME' && source .venv/bin/activate && icp $action; echo; read -rp 'Press enter to close...'"
+  bash -c 'cd "$1" && "$2" "$3"; echo; read -rp "Press enter to close..."' \
+  _ "$ICP_HOME" "$ICP_BIN" "$action"

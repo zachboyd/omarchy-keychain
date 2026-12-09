@@ -60,16 +60,12 @@ Item {
   Process {
     id: codesProc
     running: false
-    command: [root.icpBin, "codes"]
+    command: [root.bin + "omarchy-keychain-codes"]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: root.codes = root.parseJson(text, [])
     }
   }
-
-  readonly property string icpBin:
-    (Quickshell.env("ICP_HOME") || ((Quickshell.env("HOME") || "") + "/Code/Omakeychain/src"))
-    + "/.venv/bin/icp"
 
   function refreshCodes() {
     if (!codesProc.running) codesProc.running = true
@@ -80,11 +76,16 @@ Item {
   Process {
     id: loginsProc
     running: false
-    command: [root.icpBin, "list"]
+    command: [root.bin + "omarchy-keychain-list"]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: root.logins = root.parseJson(text, [])
     }
+  }
+
+  function clearSensitiveData() {
+    root.codes = []
+    root.logins = []
   }
 
   function refreshLogins() {

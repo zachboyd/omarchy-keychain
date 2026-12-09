@@ -127,12 +127,19 @@ Panel {
     onTriggered: vault.refreshCodes()
   }
 
-  onOpenedChanged: if (opened) {
-    root.nowMs = Date.now()
-    root.query = ""
-    root.openRow = ""
-    root.copiedTag = ""
-    vault.refreshStatus(); vault.refreshCodes(); vault.refreshLogins()
+  onOpenedChanged: {
+    if (opened) {
+      root.nowMs = Date.now()
+      root.query = ""
+      root.openRow = ""
+      root.copiedTag = ""
+      vault.refreshStatus(); vault.refreshCodes(); vault.refreshLogins()
+    } else {
+      root.query = ""
+      root.openRow = ""
+      root.copiedTag = ""
+      vault.clearSensitiveData()
+    }
   }
 
   BarIconButton {

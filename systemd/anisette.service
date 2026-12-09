@@ -1,17 +1,16 @@
 [Unit]
 Description=Anisette server for icp (iCloud Keychain on Linux)
-Documentation=https://github.com/Sank6/iCloud-Keychain-for-Linux
+Documentation=https://github.com/zachboyd/iCloud-Keychain-for-Omarchy
 After=graphical-session.target
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-# `docker start` itself trips the socket-activated daemon, so docker.service
-# does not need to be enabled at boot.
-ExecStart=/usr/bin/docker start anisette
-# Provisioning takes ~7s; don't report "active" until it serves real machine data.
-ExecStartPost=/usr/bin/bash -c 'for i in $(seq 1 30); do curl -sf http://localhost:6969/ 2>/dev/null | grep -q X-Apple-I-MD && exit 0; sleep 1; done; exit 1'
-ExecStop=/usr/bin/docker stop anisette
+# Prefer rootless Podman if an `anisette` container exists there; fall back to Docker.
+ExecStart=/usr/bin/bash -c 'if command -v podman >/dev/null && podman container exists anisette 2>/dev/null; then exec podman start anisette; else exec docker start anisette; fi'
+# Provisioning takes ~7s; don't report "active" until it serves real machine data on localhost.
+ExecStartPost=/usr/bin/bash -c 'for i in $(seq 1 30); do curl -sf http://127.0.0.1:6969/ 2>/dev/null | grep -q X-Apple-I-MD && exit 0; sleep 1; done; exit 1'
+ExecStop=/usr/bin/bash -c 'if command -v podman >/dev/null && podman container exists anisette 2>/dev/null; then exec podman stop anisette; else exec docker stop anisette; fi'
 
 [Install]
 WantedBy=default.target

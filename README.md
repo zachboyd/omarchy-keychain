@@ -10,13 +10,13 @@ re-authenticate when Apple asks. Passwords are never shown on screen.
 ## This is the front end, not the engine
 
 The widget displays a vault that
-[iCloud-Keychain-for-Omarchy](https://github.com/EttienneM/iCloud-Keychain-for-Omarchy)
+[iCloud-Keychain-for-Omarchy](https://github.com/zachboyd/iCloud-Keychain-for-Omarchy)
 creates and keeps in sync. That project is what signs in to Apple, joins your
 iCloud Keychain, and decrypts your passwords into an encrypted local store. This
 repo is only the Omarchy-native interface on top of it.
 
 **Install and sign in with `icp` first.** Its
-[OMARCHY.md](https://github.com/EttienneM/iCloud-Keychain-for-Omarchy/blob/main/OMARCHY.md)
+[OMARCHY.md](https://github.com/zachboyd/iCloud-Keychain-for-Omarchy/blob/main/OMARCHY.md)
 walks through it, and includes an important warning: joining the keychain
 requires a device passcode, and roughly 10 wrong entries destroys your keychain
 escrow record permanently. Read that before you start.
@@ -27,7 +27,7 @@ You need the fork specifically, not the upstream project — the widget relies o
 ## Install
 
 ```bash
-git clone https://github.com/EttienneM/omarchy-keychain.git
+git clone https://github.com/zachboyd/omarchy-keychain.git
 cd omarchy-keychain
 ./install.sh
 ```
@@ -107,10 +107,13 @@ If prompts ever do start arriving, the widget will say **needs you**: click
 
 - **Passwords are never displayed.** There is no reveal. The panel lists titles
   and usernames; a password only ever moves to the clipboard.
-- **Secrets never pass through the shell process.** Copying runs
-  `icp copy | wl-copy` as a detached subprocess whose output the widget does not
-  read. Usernames are the exception — they are already on screen and are copied
-  directly.
+- **Secrets never pass through the shell process and auto-clear from the clipboard.**
+  Copying runs `icp copy` and writes to `wl-copy` in a detached helper whose output
+  the widget does not read. Copied passwords and TOTP codes are automatically cleared
+  from the clipboard after 30 seconds (`OMARCHY_KEYCHAIN_CLIP_TIMEOUT`) if the clipboard
+  still holds the same value. When the panel closes, cached logins and TOTP codes are
+  cleared from Quickshell memory. (If you run a clipboard history daemon such as
+  `cliphist`, configure it to avoid persisting sensitive copies.)
 - **Authentication happens in a real terminal.** *Re-authenticate* opens a
   floating terminal running `icp login`. Taking an Apple ID password in a QML
   text field would be a worse security posture for a cosmetic gain.

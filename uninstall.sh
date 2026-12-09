@@ -9,7 +9,7 @@ rm -f "$HOME/.config/systemd/user/omarchy-keychain-sync."{service,timer}
 systemctl --user daemon-reload
 
 rm -rf "$HOME/.config/omarchy/plugins/$PLUGIN_ID"
-rm -f "$HOME/.local/bin/omarchy-keychain-"{env,sync,status,auth,copy}
+rm -f "$HOME/.local/bin/omarchy-keychain-"{env,sync,status,auth,copy,list,codes}
 
 if [ -f "$SHELL_JSON" ]; then
   python3 - "$SHELL_JSON" "$PLUGIN_ID" <<'PY'
