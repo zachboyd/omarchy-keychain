@@ -107,10 +107,13 @@ If prompts ever do start arriving, the widget will say **needs you**: click
 
 - **Passwords are never displayed.** There is no reveal. The panel lists titles
   and usernames; a password only ever moves to the clipboard.
-- **Secrets never pass through the shell process.** Copying runs
-  `icp copy | wl-copy` as a detached subprocess whose output the widget does not
-  read. Usernames are the exception — they are already on screen and are copied
-  directly.
+- **Secrets never pass through the shell process and auto-clear from the clipboard.**
+  Copying runs `icp copy` and writes to `wl-copy` in a detached helper whose output
+  the widget does not read. Copied passwords and TOTP codes are automatically cleared
+  from the clipboard after 30 seconds (`OMARCHY_KEYCHAIN_CLIP_TIMEOUT`) if the clipboard
+  still holds the same value. When the panel closes, cached logins and TOTP codes are
+  cleared from Quickshell memory. (If you run a clipboard history daemon such as
+  `cliphist`, configure it to avoid persisting sensitive copies.)
 - **Authentication happens in a real terminal.** *Re-authenticate* opens a
   floating terminal running `icp login`. Taking an Apple ID password in a QML
   text field would be a worse security posture for a cosmetic gain.

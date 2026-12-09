@@ -29,14 +29,19 @@ command -v omarchy-shell >/dev/null || { echo "This installer is for Omarchy." >
 
 # --- locate icp -------------------------------------------------------------
 if [ -n "$ICP_HOME_ARG" ]; then
+  case "$ICP_HOME_ARG" in
+    *$'\n'*) echo "invalid --icp-home path (contains newline)" >&2; exit 2 ;;
+  esac
   [ -x "$ICP_HOME_ARG/.venv/bin/icp" ] || {
     echo "No icp venv at $ICP_HOME_ARG/.venv/bin/icp" >&2; exit 1; }
+  mkdir -p "$(dirname "$CONF")"
   printf 'ICP_HOME=%s\n' "$ICP_HOME_ARG" > "$CONF"
+  chmod 600 "$CONF"
   echo "==> recorded ICP_HOME in $CONF"
 fi
 
 set +e
-ICP_BIN="$(bash -c "source '$REPO/bin/omarchy-keychain-env' >/dev/null 2>&1; echo \$ICP_BIN")"
+ICP_BIN="$(bash -c 'source "$1/bin/omarchy-keychain-env" >/dev/null 2>&1; printf "%s" "$ICP_BIN"' _ "$REPO")"
 set -e
 if [ -z "$ICP_BIN" ]; then
   cat >&2 <<'MSG'

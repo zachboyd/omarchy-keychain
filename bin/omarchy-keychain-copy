@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Put a username, password, or verification code on the clipboard.
 #
-# Takes argv, never a shell string, and pipes straight to wl-copy so the secret
-# never enters the caller's memory or scrollback. Success is silent - the button
-# in the bar widget shows the confirmation. Only a failure speaks up, because a
-# silent failure would look exactly like a successful copy.
+# Takes argv, never a shell string, so the secret never enters the caller's
+# memory or scrollback. Secrets (passwords and verification codes) are cleared
+# from the Wayland clipboard automatically after OMARCHY_KEYCHAIN_CLIP_TIMEOUT
+# seconds (default 30) if the clipboard still holds the same value.
 set -uo pipefail
 source "$(dirname "$0")/omarchy-keychain-env"
 domain="${1:?domain required}"; username="${2:-}"; kind="${3:-password}"
+clip_timeout="${OMARCHY_KEYCHAIN_CLIP_TIMEOUT:-30}"
 
 fail() { notify-send -a "iCloud Keychain" -u critical "Copy failed" "$1"; exit 1; }
 
@@ -18,8 +19,66 @@ if [ "$kind" = "username" ]; then
   exit 0
 fi
 
-args=(copy --domain "$domain")
-[ -n "$username" ] && args+=(--username "$username")
+case "$kind" in
+  password|totp) ;;
+  *) fail "invalid kind: $kind" ;;
+esac
+
+args=(copy "--domain=$domain")
+[ -n "$username" ] && args+=("--username=$username")
 [ "$kind" = "totp" ] && args+=(--totp)
 
-"$ICP_BIN" "${args[@]}" | wl-copy || fail "$domain"
+python3 - "$ICP_BIN" "$clip_timeout" "${args[@]}" <<'PY' || fail "$domain"
+import hashlib
+import hmac
+import secrets
+import subprocess
+import sys
+
+icp_bin = sys.argv[1]
+try:
+    timeout = max(0, int(sys.argv[2]))
+except ValueError:
+    timeout = 30
+icp_args = sys.argv[3:]
+
+res = subprocess.run([icp_bin, *icp_args], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+if res.returncode != 0 or not res.stdout:
+    sys.exit(1)
+
+secret = res.stdout
+nonce = secrets.token_bytes(32)
+mac = hmac.new(nonce, secret, hashlib.sha256).hexdigest()
+
+copy = subprocess.run(["wl-copy"], input=secret)
+del secret
+if copy.returncode != 0:
+    sys.exit(1)
+
+if timeout > 0:
+    # Detach a tiny watcher that clears the clipboard after `timeout` seconds
+    # only if the clipboard still contains the exact secret we copied. Pass the
+    # random-keyed HMAC over stdin (never argv) so nothing sensitive appears in
+    # /proc/<pid>/cmdline.
+    watcher = (
+        "import hashlib, hmac, subprocess, sys, time\n"
+        "parts = sys.stdin.read().strip().split()\n"
+        "if len(parts) != 2: sys.exit(0)\n"
+        "nonce = bytes.fromhex(parts[0])\n"
+        "expected = parts[1]\n"
+        "time.sleep(int(sys.argv[1]))\n"
+        "p = subprocess.run(['wl-paste', '--no-newline'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)\n"
+        "if p.returncode == 0 and hmac.compare_digest(hmac.new(nonce, p.stdout, hashlib.sha256).hexdigest(), expected):\n"
+        "    subprocess.run(['wl-copy', '--clear'], stderr=subprocess.DEVNULL)\n"
+    )
+    proc = subprocess.Popen(
+        [sys.executable, "-c", watcher, str(timeout)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    if proc.stdin is not None:
+        proc.stdin.write(f"{nonce.hex()} {mac}\n".encode())
+        proc.stdin.close()
+PY

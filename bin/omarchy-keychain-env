@@ -5,15 +5,49 @@
 # resolves where that is, in order of preference:
 #
 #   1. $ICP_HOME from the environment
-#   2. ~/.config/omarchy-keychain.conf   (written by install.sh)
+#   2. ~/.config/omarchy-keychain.conf   (written by install.sh; parsed, never sourced)
 #   3. a few conventional clone locations
 #   4. an `icp` already on PATH
 
-[ -r "$HOME/.config/omarchy-keychain.conf" ] && . "$HOME/.config/omarchy-keychain.conf"
+_omarchy_keychain_read_conf() {
+  local conf="$HOME/.config/omarchy-keychain.conf" line key val
+  [ -r "$conf" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      ''|'#'*) continue ;;
+      'export '*) line="${line#export }" ;;
+    esac
+    case "$line" in
+      ICP_HOME=*|ICP_ANISETTE_URL=*|OMARCHY_KEYCHAIN_CLIP_TIMEOUT=*)
+        key="${line%%=*}"
+        val="${line#*=}"
+        # Strip a single pair of surrounding single or double quotes if present.
+        case "$val" in
+          \"*\") val="${val#\"}"; val="${val%\"}" ;;
+          \'*\') val="${val#\'}"; val="${val%\'}" ;;
+        esac
+        [ -n "$val" ] || continue
+        case "$key" in
+          ICP_HOME) [ -z "${ICP_HOME:-}" ] && ICP_HOME="$val" ;;
+          ICP_ANISETTE_URL) [ -z "${ICP_ANISETTE_URL:-}" ] && export ICP_ANISETTE_URL="$val" ;;
+          OMARCHY_KEYCHAIN_CLIP_TIMEOUT)
+            case "$val" in
+              ''|*[!0-9]*) ;;
+              *) [ -z "${OMARCHY_KEYCHAIN_CLIP_TIMEOUT:-}" ] && OMARCHY_KEYCHAIN_CLIP_TIMEOUT="$val" ;;
+            esac
+            ;;
+        esac
+        ;;
+    esac
+  done < "$conf"
+}
+
+_omarchy_keychain_read_conf
 
 if [ -z "${ICP_HOME:-}" ]; then
   for d in \
     "$HOME/Code/iCloud-Keychain-for-Omarchy" \
+    "$HOME/Code/icloud-keychain" \
     "$HOME/Code/omakeychain/src" \
     "$HOME/src/iCloud-Keychain-for-Omarchy" \
     "$HOME/.local/share/icp"
@@ -29,7 +63,8 @@ else
 fi
 
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/keychain"
-mkdir -p "$STATE_DIR"
+mkdir -p -m 700 "$STATE_DIR"
+chmod 700 "$STATE_DIR" 2>/dev/null || true
 STATE_FILE="$STATE_DIR/last-sync.json"
 
 if [ -z "${ICP_BIN:-}" ]; then

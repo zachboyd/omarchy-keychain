@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# List logins (titles, domains, usernames - never passwords) as JSON for the widget.
+set -euo pipefail
+source "$(dirname "$0")/omarchy-keychain-env"
+exec "$ICP_BIN" list

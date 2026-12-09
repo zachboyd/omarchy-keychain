@@ -55,24 +55,31 @@ Item {
     if (!statusProc.running) statusProc.running = true
   }
 
+  property int sensitiveEpoch: 0
+  property int codesEpoch: 0
+  property int loginsEpoch: 0
+
   // ----------------------------------------------------------------- codes
 
   Process {
     id: codesProc
     running: false
-    command: [root.icpBin, "codes"]
+    command: [root.bin + "omarchy-keychain-codes"]
     stdout: StdioCollector {
       waitForEnd: true
-      onStreamFinished: root.codes = root.parseJson(text, [])
+      onStreamFinished: {
+        if (root.codesEpoch === root.sensitiveEpoch) {
+          root.codes = root.parseJson(text, [])
+        }
+      }
     }
   }
 
-  readonly property string icpBin:
-    (Quickshell.env("ICP_HOME") || ((Quickshell.env("HOME") || "") + "/Code/Omakeychain/src"))
-    + "/.venv/bin/icp"
-
   function refreshCodes() {
-    if (!codesProc.running) codesProc.running = true
+    if (!codesProc.running) {
+      root.codesEpoch = root.sensitiveEpoch
+      codesProc.running = true
+    }
   }
 
   // ---------------------------------------------------------------- logins
@@ -80,15 +87,30 @@ Item {
   Process {
     id: loginsProc
     running: false
-    command: [root.icpBin, "list"]
+    command: [root.bin + "omarchy-keychain-list"]
     stdout: StdioCollector {
       waitForEnd: true
-      onStreamFinished: root.logins = root.parseJson(text, [])
+      onStreamFinished: {
+        if (root.loginsEpoch === root.sensitiveEpoch) {
+          root.logins = root.parseJson(text, [])
+        }
+      }
     }
   }
 
+  function clearSensitiveData() {
+    root.sensitiveEpoch += 1
+    codesProc.running = false
+    loginsProc.running = false
+    root.codes = []
+    root.logins = []
+  }
+
   function refreshLogins() {
-    if (!loginsProc.running) loginsProc.running = true
+    if (!loginsProc.running) {
+      root.loginsEpoch = root.sensitiveEpoch
+      loginsProc.running = true
+    }
   }
 
   // --------------------------------------------------------------- actions
